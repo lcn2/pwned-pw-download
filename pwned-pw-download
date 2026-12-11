@@ -149,9 +149,10 @@ export USAGE="usage: $NAME [-h] [-v level] [-V] [-a] [-d] [-p parallel] [-U BASE
 
     topdir      top of the 4-level pwned password tree to form
 
-    NOTE: For more information, see: https://github.com/lcn2/pwned-pw-download
+    Try: mkdir -p pwned.pw.tree ; pwned-pw-download -v 3 pwned.pw.tree
 
-    Try: pwned-pw-download -v 3 pwned.password.tree
+    NOTE: A common location to place the tree is: /usr/local/share/pwned.pw.tree
+    NOTE: For more information, see: https://github.com/lcn2/pwned-pw-download#pwned-pw-download
 
 Exit codes:
      0         all OK
