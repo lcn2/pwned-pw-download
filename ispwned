@@ -33,14 +33,14 @@
 #
 # This includes information about the contents of the 4 level directory tree.
 #
-# NOTE: We do not care about the password count in in the pwned password tree.
+# NOTE: We do not care about the password count in the pwned password tree.
 #       Even a 0 count is good enough to declare the password pwned.
 #       A 0 count could be a way that a password is declared pwned when
 #       the number of instances found is unknown.  Moreover counts <= 0
-#       could be the result of an integer overflow in the part of the
+#       could be the result of an integer overflow on the part of the
 #       creators of the pwned password dataset.
 #
-# Copyright (c) 2025 by Landon Curt Noll.  All Rights Reserved.
+# Copyright (c) 2025-2026 by Landon Curt Noll.  All Rights Reserved.
 #
 # Permission to use, copy, modify, and distribute this software and
 # its documentation for any purpose and without fee is hereby granted,
@@ -68,102 +68,94 @@
 # Share and enjoy!  :-)
 
 
-# firewall - run only with a bash that is version 5.1.8 or later
+# firewall - run only with a bash that is version 5.2.26 or later
 #
 # The "/usr/bin/env bash" command must result in using a bash that
-# is version 5.1.8 or later.
+# is version 5.2.26 or later.
 #
 # We could relax this version and insist on version 4.2 or later.  Versions
-# of bash between 4.2 and 5.1.7 might work.  However, to be safe, we will require
-# bash version 5.1.8 or later.
+# of bash between 4.2 and 5.1.7 might work.  Later when version 5.1.8 was
+# a significant bash release, version 5.1.8 was likely to work.
+# However, to be safe, we will require bash version 5.2.26 or later.
 #
-# WHY 5.1.8 and not 4.2?  This safely is done because macOS Homebrew bash we
-# often use is "version 5.2.26(1)-release" or later, and the RHEL Linux bash we
-# use often use is "version 5.1.8(1)-release" or later.  These versions are what
+# WHY 5.2.26 and not 4.2, nor 5.1.8?  This safeguard is done because macOS Homebrew bash we
+# often use is "version 5.3.20(1)-release" or later, and the RHEL Linux bash we
+# often use is "version 5.2.26(1)-release" or later.  These versions are what
 # we initially tested.  We recommend you either upgrade bash or install a newer
 # version of bash and adjust your $PATH so that "/usr/bin/env bash" finds a bash
-# that is version 5.1.8 or later.
+# that is version 5.2.26 or later.
 #
-# NOTE: The macOS shipped, as of 2024 March 15, a version of bash is something like
-#	bash "version 3.2.57(1)-release".  That macOS shipped version of bash
-#	will NOT work.  For users of macOS we recommend you install Homebrew,
-#	(see https://brew.sh), and then run "brew install bash" which will
-#	typically install it into /opt/homebrew/bin/bash, and then arrange your $PATH
-#	so that "/usr/bin/env bash" finds "/opt/homebrew/bin" (or whatever the
-#	Homebrew bash is).
+# NOTE: As of 2024 March 15, macOS shipped a version of bash something like
+#       bash "version 3.2.57(1)-release".  That macOS shipped version of bash
+#       will NOT work.  For users of macOS we recommend you install Homebrew,
+#       (see https://brew.sh), and then run "brew install bash" which will
+#       typically install it into /opt/homebrew/bin/bash, and then arrange your $PATH
+#       so that "/usr/bin/env bash" finds "/opt/homebrew/bin" (or whatever the
+#       Homebrew bash is).
 #
 # NOTE: And while MacPorts might work, we noticed a number of subtle differences
-#	with some of their ported tools to suggest you might be better off
-#	with installing Homebrew (see https://brew.sh).  No disrespect is intended
-#	to the MacPorts team as they do a commendable job.  Nevertheless we ran
-#	into enough differences with MacPorts environments to suggest you
-#	might find a better experience with this tool under Homebrew instead.
+#       with some of their ported tools to suggest you might be better off
+#       with installing Homebrew (see https://brew.sh).  No disrespect is intended
+#       to the MacPorts team, as they do a commendable job.  Nevertheless we ran
+#       into enough differences with MacPorts environments to suggest that you
+#       might find a better experience with this tool under Homebrew instead.
 #
 if [[ -z ${BASH_VERSINFO[0]} ||
-	 ${BASH_VERSINFO[0]} -lt 5 ||
-	 ${BASH_VERSINFO[0]} -eq 5 && ${BASH_VERSINFO[1]} -lt 1 ||
-	 ${BASH_VERSINFO[0]} -eq 5 && ${BASH_VERSINFO[1]} -eq 1 && ${BASH_VERSINFO[2]} -lt 8 ]]; then
-    echo "$0: ERROR: bash version needs to be >= 5.1.8: $BASH_VERSION" 1>&2
-    echo "$0: Warning: bash version >= 4.2 might work but 5.1.8 was the minimum we tested" 1>&2
+         ${BASH_VERSINFO[0]} -lt 5 ||
+         ( ${BASH_VERSINFO[0]} -eq 5 && ${BASH_VERSINFO[1]} -lt 2 ) ||
+         ( ${BASH_VERSINFO[0]} -eq 5 && ${BASH_VERSINFO[1]} -eq 2 && ${BASH_VERSINFO[2]} -lt 26 ) ]]; then
+    echo "$0: ERROR: bash version needs to be >= 5.2.26 (found: ${BASH_VERSION:-unknown})" 1>&2
+    echo "$0: Warning: bash version >= 4.2 might work but 5.2.26 was the minimum we tested" 1>&2
     echo "$0: Notice: For macOS users: install Homebrew (see https://brew.sh), then run" \
-	 ""brew install bash" and then modify your \$PATH so that \"#!/usr/bin/env bash\"" \
-	 "finds the Homebrew installed (usually /opt/homebrew/bin/bash) version of bash" 1>&2
+         "\"brew install bash\" and then modify your \$PATH so that \"/usr/bin/env bash\"" \
+         "finds the Homebrew-installed version of bash (usually /opt/homebrew/bin/bash)" 1>&2
     exit 4
 fi
 
 
-# setup bash file matching
+# setup bash options
 #
-# We must declare arrays with -ag or -Ag, and we need loops to "export" modified variables.
-# This requires a bash with a version 4.2 or later.  See the larger comment above about bash versions.
-#
-shopt -s nullglob	# enable expanded to nothing rather than remaining unexpanded
-shopt -u failglob	# disable error message if no matches are found
-shopt -u dotglob	# disable matching files starting with .
-shopt -u nocaseglob	# disable strict case matching
-shopt -u extglob	# enable extended globbing patterns
-shopt -s globstar	# enable ** to match all files and zero or more directories and subdirectories
-
-
-# other required bash options
-#
-# Requires bash with a version 4.2 or later
-#
-shopt -s lastpipe	# run last command of a pipeline not executed in the background in the current shell environment
+set -o pipefail         # pipeline's return status is the value of the last (rightmost) command
+shopt -s nullglob       # expand unmatched globs to nothing rather than remaining unexpanded
+shopt -u failglob       # disable error message if no matches are found
+shopt -u dotglob        # disable matching files starting with .
+shopt -u nocaseglob     # enable strict case matching
+shopt -s extglob        # enable extended globbing patterns
+shopt -s globstar       # enable ** to match all files and zero or more directories and subdirectories
+shopt -s lastpipe       # run last command of a pipeline not executed in the background in the current shell environment
 
 
 # setup
 #
-export VERSION="1.2.1 2025-12-17"
+VERSION="1.3.0 2026-12-11"
 NAME=$(basename "$0")
-export NAME
 #
-export V_FLAG=0
-export S_FLAG=
-export Q_FLAG=
-export O_FLAG=
-export CAP_O_FLAG=
-export C_FLAG=
-export T_FLAG=
-export CAP_B_FLAG=
+V_FLAG=0
+S_FLAG=""
+Q_FLAG=""
+O_FLAG=""
+CAP_O_FLAG=""
+C_FLAG=""
+T_FLAG=""
+CAP_B_FLAG=""
 #
-export EXIT_CODE="0"
+EXIT_CODE=0
 #
-export TOPDIR="/usr/local/share/pwned.pw.tree"
+TOPDIR="/usr/local/share/pwned.pw.tree"
 #
-BZGREP_TOOL=$(type -P bzgrep)
-export BZGREP_TOOL
-#
+BZIP2_TOOL=$(type -P bzip2)
 GREP_TOOL=$(type -P grep)
-export GREP_TOOL
+SHA1SUM_TOOL=$(type -P sha1sum || type -P gsha1sum || type -P shasum)
 #
-SHA1SUM_TOOL=$(type -P sha1sum)
-export SHA1SUM_TOOL
+TOTAL=0
+PWNED=0
+NOT_PWNED=0
+FROM_STDIN=""
 
 
 # usage
 #
-export USAGE="usage: $NAME [-h] [-v level] [-V] [-d topdir] [-b bzgrep] [-g grep] [-S sha1sum]
+USAGE="usage: $NAME [-h] [-v level] [-V] [-d topdir] [-b bzip2] [-g grep] [-S sha1sum]
                [-s] [-q] [-o] [-O] [-c] [-t] [-B] [arg ...]
 
     -h          print help message and exit
@@ -171,14 +163,14 @@ export USAGE="usage: $NAME [-h] [-v level] [-V] [-d topdir] [-b bzgrep] [-g grep
     -V          print version string and exit
 
     -d topdir   pwned password tree is under topdir (def: $TOPDIR)
-    -b bzgrep   path to bzgrep tool (def: $BZGREP_TOOL)
+    -b bzip2    path to bzip2 tool (def: $BZIP2_TOOL)
     -g grep     path to grep tool (def: $GREP_TOOL)
-    -S sha1sum  path to the sha1sum tool (def: $SHA1SUM_TOOL)
+    -S sha1sum  path to sha1sum or shasum tool (def: $SHA1SUM_TOOL)
 
     -s          args are SHA-1 hashes (def: args are passwords)
     -q          stay quiet about pwned passwords/hashes (def: announce pwned passwords/hashes on stdout)
     -o          also print non-pwned passwords/hashes on stdout (def: stay quiet about non-pwned passwords/hashes)
-    -O          print ONLY non non-pwned passwords/hashes on stdout (def: announce pwned, stay quiet about non-pwned)
+    -O          print ONLY non-pwned passwords/hashes on stdout (def: announce pwned, stay quiet about non-pwned)
                     NOTE: -o and -O conflict
 
     -c          print only pwned count and password/hash (def: do not)
@@ -188,7 +180,7 @@ export USAGE="usage: $NAME [-h] [-v level] [-V] [-d topdir] [-b bzgrep] [-g grep
     -t          print the total number of not-yet-pwned, pwned, total passwords/hashes on stderr (def: do not)
     -B          print brief notices, skip name and Notice tag: (def: do output name and notice tag)
 
-    [arg ...]   args are passwords, or SHA-1 hashes is -s (def: read from stdin)
+    [arg ...]   args are passwords, or SHA-1 hashes if -s (def: read from stdin)
 
 Exit codes:
      0         no evidence that a password (or hash if -s) has been pwned
@@ -197,7 +189,7 @@ Exit codes:
      3         command line error
      4         topdir not found, or is not searchable, or some file under topdir was not found, or is not readable
      5         grep tool not found, or is not executable
-     6         bzgrep tool not found, or is not executable
+     6         bzip2 tool not found, or is not executable
      7         sha1sum tool not found, or is not executable, or sha1sum tool exited non-zero
      8         line read or arg was empty (0 length), or hash was not a valid SHA-1 hash
  >= 10         internal error
@@ -205,61 +197,365 @@ Exit codes:
 $NAME version: $VERSION"
 
 
+# set_exit_code - update EXIT_CODE respecting error precedence
+#
+# Precedence: errors (>= 4) take priority over pwned found (1), which takes
+# priority over clean (0).  Once an error code (>= 4) is recorded, keep the
+# first error code encountered rather than overwriting it with 1 or another error.
+#
+# usage:
+#   set_exit_code code
+#
+function set_exit_code {
+    local new_code="$1"
+
+    if [[ $EXIT_CODE -eq 0 ]]; then
+        EXIT_CODE="$new_code"
+    elif [[ $EXIT_CODE -eq 1 && $new_code -ge 4 ]]; then
+        EXIT_CODE="$new_code"
+    fi
+}
+
+
+# check_entry - check whether a single password or SHA-1 hash has been pwned
+#
+# usage:
+#   check_entry line
+#
+function check_entry {
+    local line="$1"
+    local sha1_hash=""
+    local status=0
+    local hash_i=""
+    local hash_j=""
+    local hash_k=""
+    local hash_ijklm=""
+    local hash_prefix=""
+    local file_path=""
+    local file_path_bz2=""
+    local found=""
+    local count=""
+
+    # line cannot be empty
+    #
+    if [[ -z $line ]]; then
+        if [[ -n $FROM_STDIN ]]; then
+            echo "$NAME: ERROR: stdin line is empty (0 length)" 1>&2
+        else
+            echo "$NAME: ERROR: arg is empty (0 length)" 1>&2
+        fi
+        set_exit_code 8
+        echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
+        return 0
+    fi
+
+    # case: -s was NOT used, convert line into a SHA-1 hash
+    #
+    if [[ -z $S_FLAG ]]; then
+
+        # SHA-1 hash the password
+        #
+        # NOTE: Use printf '%s' instead of echo -n or <<< "$line" so we neither
+        #       hash a trailing newline nor interpret strings like "-n" or "-e".
+        #
+        sha1_hash=$(printf '%s' "$line" | "$SHA1SUM_TOOL" - 2>/dev/null)
+        status="$?"
+        if [[ $status -ne 0 ]]; then
+            echo "$NAME: ERROR: $SHA1SUM_TOOL - failed, error: $status" 1>&2
+            set_exit_code 7
+            echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
+            return 0
+        fi
+
+    # case: -s was used, line is a SHA-1 hash
+    #
+    else
+        sha1_hash=${line%% *}
+    fi
+
+    # obtain just the first word of SHA-1 hash output: just the SHA-1 hex value
+    #
+    sha1_hash=${sha1_hash%% *}
+
+    # convert SHA-1 value into UPPER CASE
+    #
+    sha1_hash=${sha1_hash^^}
+
+    # SHA-1 hash cannot be empty
+    #
+    if [[ -z $sha1_hash ]]; then
+        echo "$NAME: ERROR: SHA-1 hash is empty (0 length)" 1>&2
+        set_exit_code 8
+        echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
+        return 0
+
+    # SHA-1 must be 40 chars long
+    #
+    elif [[ ${#sha1_hash} -ne 40 ]]; then
+        echo "$NAME: ERROR: SHA-1 hash: $sha1_hash is not 40 chars long: ${#sha1_hash}" 1>&2
+        set_exit_code 8
+        echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
+        return 0
+    fi
+
+    # SHA-1 must be UPPER CASE HEX only (uses extglob)
+    #
+    if [[ $sha1_hash != +([0-9A-F]) ]]; then
+        echo "$NAME: ERROR: SHA-1 string: $sha1_hash does not match ^[0-9A-F]+\$" 1>&2
+        set_exit_code 8
+        echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
+        return 0
+    fi
+    if [[ $V_FLAG -ge 3 ]]; then
+        echo "$NAME: debug[3]: will lookup SHA-1 hash: $sha1_hash" 1>&2
+    fi
+
+    # build the components we need to lookup under the pwned password tree
+    #
+    hash_i=${sha1_hash:0:1}
+    hash_j=${sha1_hash:1:1}
+    hash_k=${sha1_hash:2:1}
+    hash_ijklm=${sha1_hash:0:5}
+    hash_prefix="${sha1_hash:5:35}:"
+
+    # determine the pwned password tree filename
+    #
+    file_path="$TOPDIR/$hash_i/$hash_j/$hash_k/$hash_ijklm"
+    file_path_bz2="$file_path.bz2"
+    if [[ $V_FLAG -ge 5 ]]; then
+        echo "$NAME: debug[5]: file_path_bz2: $file_path_bz2" 1>&2
+    fi
+    if [[ $V_FLAG -ge 7 ]]; then
+        echo "$NAME: debug[7]: file_path: $file_path" 1>&2
+    fi
+
+    # case: we have a bz2 compressed file in the password tree filename
+    #
+    # Decompress directly with bzip2 -dc and search with fixed-string LC_ALL=C grep -F -m 1.
+    # Because hash_prefix is 35 uppercase hex chars followed by ':', it can only match at
+    # the start of a '<35-hex>:<count>' line and never inside the numeric count.
+    #
+    if [[ -f $file_path_bz2 && -r $file_path_bz2 && -s $file_path_bz2 ]]; then
+
+        if [[ $V_FLAG -ge 5 ]]; then
+            echo "$NAME: debug[5]: about to execute: LC_ALL=C $BZIP2_TOOL -dc -- $file_path_bz2 | LC_ALL=C $GREP_TOOL -a -h -F -m 1 -- $hash_prefix" 1>&2
+        fi
+        found=$(LC_ALL=C "$BZIP2_TOOL" -dc -- "$file_path_bz2" 2>/dev/null | LC_ALL=C "$GREP_TOOL" -a -h -F -m 1 -- "$hash_prefix" 2>/dev/null)
+
+    # case: we have regular uncompressed file in the password tree filename
+    #
+    elif [[ -f $file_path && -r $file_path && -s $file_path ]]; then
+
+        if [[ $V_FLAG -ge 5 ]]; then
+            echo "$NAME: debug[5]: about to execute: LC_ALL=C $GREP_TOOL -a -h -F -m 1 -- $hash_prefix $file_path" 1>&2
+        fi
+        found=$(LC_ALL=C "$GREP_TOOL" -a -h -F -m 1 -- "$hash_prefix" "$file_path" 2>/dev/null)
+
+    # case: missing password tree filename
+    #
+    # This should NOT happen if the password tree is complete.
+    #
+    else
+        echo "$NAME: ERROR: PLUS non-empty readable pwned password tree file not found: $file_path_bz2" 1>&2
+        echo "$NAME: ERROR: non-empty readable pwned password tree file not found: $file_path" 1>&2
+        set_exit_code 4
+        echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
+        return 0
+    fi
+
+    # determine count without any trailing whitespace
+    #
+    # If for some reason the match plus : is not found, then just return what was found in the database.
+    #
+    count=${found##*:}
+    count=${count:-$found}
+    count=${count%%"${count##*[![:space:]]}"}
+    ((++TOTAL))
+
+    # case: -c used - just print count and password
+    #
+    if [[ -n $C_FLAG ]]; then
+
+        # case: -c and match found, password is pwned
+        #
+        if [[ -n $found ]]; then
+
+            # case: if count is not >= 0, set count to -1
+            #
+            if [[ $count != +([0-9]) ]]; then
+                count="-1"
+            elif [[ $count -le 0 ]]; then
+                count="-1"
+            fi
+
+            # case: -c and note pwned password
+            #
+            if [[ -z $CAP_O_FLAG ]]; then
+                if [[ -z $S_FLAG ]]; then
+                    printf '%s %s\n' "$count" "$line"
+                else
+                    printf '%s %s\n' "$count" "$sha1_hash"
+                fi
+                if [[ $V_FLAG -ge 3 ]]; then
+                    echo "$NAME: debug[3]: pwned line: $found" 1>&2
+                fi
+            fi
+            ((++PWNED))
+            set_exit_code 1
+
+        # case: -c and no match, no evidence that password has been pwned
+        #
+        elif [[ -n $O_FLAG || -n $CAP_O_FLAG ]]; then
+            if [[ -z $S_FLAG ]]; then
+                printf '0 %s\n' "$line"
+            else
+                printf '0 %s\n' "$sha1_hash"
+            fi
+        fi
+        if [[ -z $found ]]; then
+            ((++NOT_PWNED))
+        fi
+
+        return 0
+    fi
+
+    # case: match found, password is pwned (and not -c)
+    #
+    if [[ -n $found ]]; then
+
+        # note pwned password
+        #
+        if [[ -z $Q_FLAG && -z $CAP_O_FLAG ]]; then
+            if [[ -z $S_FLAG ]]; then
+                if [[ -z $CAP_B_FLAG ]]; then
+                    printf '%s: Notice: password: %s has been pwned %s times\n' "$NAME" "$line" "$count"
+                else
+                    printf 'password: %s has been pwned %s times\n' "$line" "$count"
+                fi
+            else
+                if [[ -z $CAP_B_FLAG ]]; then
+                    printf '%s: Notice: SHA-1 hash: %s found with count: %s\n' "$NAME" "$sha1_hash" "$count"
+                else
+                    printf 'SHA-1 hash: %s found with count: %s\n' "$sha1_hash" "$count"
+                fi
+            fi
+            if [[ $V_FLAG -ge 3 ]]; then
+                echo "$NAME: debug[3]: pwned line: $found" 1>&2
+            fi
+        fi
+        ((++PWNED))
+        set_exit_code 1
+
+    # case: no match, no evidence that password has been pwned
+    #
+    elif [[ -n $O_FLAG || -n $CAP_O_FLAG ]]; then
+        if [[ -z $S_FLAG ]]; then
+            if [[ -z $CAP_B_FLAG ]]; then
+                printf '%s: Notice: no evidence found that password: %s has been pwned\n' "$NAME" "$line"
+            else
+                printf 'no evidence found that password: %s has been pwned\n' "$line"
+            fi
+        else
+            if [[ -z $CAP_B_FLAG ]]; then
+                printf '%s: Notice: no evidence found that SHA-1 hash: %s has been pwned\n' "$NAME" "$sha1_hash"
+            else
+                printf 'no evidence found that SHA-1 hash: %s has been pwned\n' "$sha1_hash"
+            fi
+        fi
+    fi
+    if [[ -z $found ]]; then
+        ((++NOT_PWNED))
+    fi
+
+    return 0
+}
+
+
 # parse command line
 #
 while getopts :hv:Vd:b:g:S:sqoOctB flag; do
-  case "$flag" in
-    h) echo "$USAGE"
-	exit 2
-	;;
-    v) V_FLAG="$OPTARG"
-	;;
-    V) echo "$VERSION"
-	exit 2
-	;;
-    d) TOPDIR="$OPTARG"
-        ;;
-    b) BZGREP_TOOL="$OPTARG"
-        ;;
-    g) GREP_TOOL="$OPTARG"
-        ;;
-    S) SHA1SUM_TOOL="$OPTARG"
-        ;;
-    s) S_FLAG="true"
-	;;
-    q) Q_FLAG="true"
-	;;
-    o) O_FLAG="true"
-	;;
-    O) CAP_O_FLAG="true"
-	;;
-    c) C_FLAG="true"
-	;;
-    t) T_FLAG="true"
-	;;
-    B) CAP_B_FLAG="true"
-	;;
-    \?) echo "$NAME: ERROR: invalid option: -$OPTARG" 1>&2
-	echo 1>&2
-	echo "$USAGE" 1>&2
-	exit 3
-	;;
-    :) echo "$NAME: ERROR: option -$OPTARG requires an argument" 1>&2
-	echo 1>&2
-	echo "$USAGE" 1>&2
-	exit 3
-	;;
-    *) echo "$NAME: ERROR: unexpected value from getopts: $flag" 1>&2
-	echo 1>&2
-	echo "$USAGE" 1>&2
-	exit 3
-	;;
-  esac
+    case "$flag" in
+        h) echo "$USAGE"
+            exit 2
+            ;;
+        v) V_FLAG="$OPTARG"
+            ;;
+        V) echo "$VERSION"
+            exit 2
+            ;;
+        d) TOPDIR="$OPTARG"
+            ;;
+        b) BZIP2_TOOL="$OPTARG"
+            ;;
+        g) GREP_TOOL="$OPTARG"
+            ;;
+        S) SHA1SUM_TOOL="$OPTARG"
+            ;;
+        s) S_FLAG="true"
+            ;;
+        q) Q_FLAG="true"
+            ;;
+        o) O_FLAG="true"
+            ;;
+        O) CAP_O_FLAG="true"
+            ;;
+        c) C_FLAG="true"
+            ;;
+        t) T_FLAG="true"
+            ;;
+        B) CAP_B_FLAG="true"
+            ;;
+        \?) echo "$NAME: ERROR: invalid option: -$OPTARG" 1>&2
+            echo 1>&2
+            echo "$USAGE" 1>&2
+            exit 3
+            ;;
+        :) echo "$NAME: ERROR: option -$OPTARG requires an argument" 1>&2
+            echo 1>&2
+            echo "$USAGE" 1>&2
+            exit 3
+            ;;
+        *) echo "$NAME: ERROR: unexpected value from getopts: $flag" 1>&2
+            echo 1>&2
+            echo "$USAGE" 1>&2
+            exit 3
+            ;;
+    esac
 done
 #
 # remove the options
 #
-shift $(( OPTIND - 1 ));
+shift $(( OPTIND - 1 ))
+
+
+# verify V_FLAG is a non-negative integer
+#
+if [[ $V_FLAG != +([0-9]) ]]; then
+    echo "$NAME: ERROR: -v level must be a non-negative integer: $V_FLAG" 1>&2
+    echo 1>&2
+    echo "$USAGE" 1>&2
+    exit 3
+fi
+
+
+# -q and -c conflict
+#
+if [[ -n $Q_FLAG && -n $C_FLAG ]]; then
+    echo "$NAME: ERROR: -q and -c conflict" 1>&2
+    echo 1>&2
+    echo "$USAGE" 1>&2
+    exit 3
+fi
+
+
+# -o and -O conflict
+#
+if [[ -n $O_FLAG && -n $CAP_O_FLAG ]]; then
+    echo "$NAME: ERROR: -o and -O conflict" 1>&2
+    echo 1>&2
+    echo "$USAGE" 1>&2
+    exit 3
+fi
 
 
 # verify topdir is readable
@@ -280,32 +576,32 @@ fi
 
 # verify that the grep tool is executable
 #
-if [[ ! -e $GREP_TOOL ]]; then
-    echo  "$NAME: ERROR: grep does not exist: $GREP_TOOL" 1>&2
+if [[ -z $GREP_TOOL || ! -e $GREP_TOOL ]]; then
+    echo "$NAME: ERROR: grep does not exist: $GREP_TOOL" 1>&2
     exit 5
 fi
 if [[ ! -f $GREP_TOOL ]]; then
-    echo  "$NAME: ERROR: grep is not a regular file: $GREP_TOOL" 1>&2
+    echo "$NAME: ERROR: grep is not a regular file: $GREP_TOOL" 1>&2
     exit 5
 fi
 if [[ ! -x $GREP_TOOL ]]; then
-    echo  "$NAME: ERROR: grep is not an executable file: $GREP_TOOL" 1>&2
+    echo "$NAME: ERROR: grep is not an executable file: $GREP_TOOL" 1>&2
     exit 5
 fi
 
 
-# verify that the bzgrep tool is executable
+# verify that the bzip2 tool is executable
 #
-if [[ ! -e $BZGREP_TOOL ]]; then
-    echo  "$NAME: ERROR: bzgrep does not exist: $BZGREP_TOOL" 1>&2
+if [[ -z $BZIP2_TOOL || ! -e $BZIP2_TOOL ]]; then
+    echo "$NAME: ERROR: bzip2 does not exist: $BZIP2_TOOL" 1>&2
     exit 6
 fi
-if [[ ! -f $BZGREP_TOOL ]]; then
-    echo  "$NAME: ERROR: bzgrep is not a regular file: $BZGREP_TOOL" 1>&2
+if [[ ! -f $BZIP2_TOOL ]]; then
+    echo "$NAME: ERROR: bzip2 is not a regular file: $BZIP2_TOOL" 1>&2
     exit 6
 fi
-if [[ ! -x $BZGREP_TOOL ]]; then
-    echo  "$NAME: ERROR: bzgrep is not an executable file: $BZGREP_TOOL" 1>&2
+if [[ ! -x $BZIP2_TOOL ]]; then
+    echo "$NAME: ERROR: bzip2 is not an executable file: $BZIP2_TOOL" 1>&2
     exit 6
 fi
 
@@ -313,24 +609,22 @@ fi
 # verify that the sha1sum tool is executable if -s was NOT given
 #
 if [[ -z $S_FLAG ]]; then
-    if [[ ! -e $SHA1SUM_TOOL ]]; then
-	echo  "$NAME: ERROR: sha1sum does not exist: $SHA1SUM_TOOL" 1>&2
-	exit 7
+    if [[ -z $SHA1SUM_TOOL || ! -e $SHA1SUM_TOOL ]]; then
+        echo "$NAME: ERROR: sha1sum does not exist: $SHA1SUM_TOOL" 1>&2
+        exit 7
     fi
     if [[ ! -f $SHA1SUM_TOOL ]]; then
-	echo  "$NAME: ERROR: sha1sum is not a regular file: $SHA1SUM_TOOL" 1>&2
-	exit 7
+        echo "$NAME: ERROR: sha1sum is not a regular file: $SHA1SUM_TOOL" 1>&2
+        exit 7
     fi
     if [[ ! -x $SHA1SUM_TOOL ]]; then
-	echo  "$NAME: ERROR: sha1sum is not an executable file: $SHA1SUM_TOOL" 1>&2
-	exit 7
+        echo "$NAME: ERROR: sha1sum is not an executable file: $SHA1SUM_TOOL" 1>&2
+        exit 7
     fi
 fi
 
 
 # print running info if verbose
-#
-# If -v 3 or higher, print exported variables in order that they were exported.
 #
 if [[ $V_FLAG -ge 3 ]]; then
     echo "$NAME: debug[3]: VERSION=$VERSION" 1>&2
@@ -346,326 +640,24 @@ if [[ $V_FLAG -ge 3 ]]; then
     echo "$NAME: debug[3]: EXIT_CODE=$EXIT_CODE" 1>&2
     echo "$NAME: debug[3]: TOPDIR=$TOPDIR" 1>&2
     echo "$NAME: debug[3]: GREP_TOOL=$GREP_TOOL" 1>&2
-    echo "$NAME: debug[3]: BZGREP_TOOL=$BZGREP_TOOL" 1>&2
+    echo "$NAME: debug[3]: BZIP2_TOOL=$BZIP2_TOOL" 1>&2
     echo "$NAME: debug[3]: SHA1SUM_TOOL=$SHA1SUM_TOOL" 1>&2
 fi
 
 
-# -q and -c conflict
+# check passwords or SHA-1 hashes from stdin or command line args
 #
-if [[ -n $Q_FLAG && -n $C_FLAG ]]; then
-    echo "$NAME: ERROR: -q and -c conflict" 1>&2
-    echo 1>&2
-    echo "$USAGE" 1>&2
-    exit 3
-fi
-
-# -o and -O conflict
-#
-if [[ -n $O_FLAG && -n $CAP_O_FLAG ]]; then
-    echo "$NAME: ERROR: -o and -O conflict" 1>&2
-    echo 1>&2
-    echo "$USAGE" 1>&2
-    exit 3
-fi
-
-
-# create a temporary exit code
-#
-# It is a pain to set the EXIT_CODE deep inside a loop, so we write the EXIT_CODE into a file
-# and read the file (setting EXIT_CODE again) after the loop.  A hack, but good enough for our needs.
-#
-TMPDIR=${TMPDIR:-/tmp}
-export TMP_EXIT_CODE="$TMPDIR/.tmp.$NAME.EXIT_CODE.$$.tmp"
-if [[ $V_FLAG -ge 7 ]]; then
-    echo  "$NAME: debug[7]: temporary exit code: $TMP_EXIT_CODE" 1>&2
-fi
-trap 'rm -f $TMP_EXIT_CODE; exit' 0 1 2 3 15
-rm -f "$TMP_EXIT_CODE"
-if [[ -e $TMP_EXIT_CODE ]]; then
-    echo "$NAME: ERROR: cannot remove temporary exit code: $TMP_EXIT_CODE" 1>&2
-    exit 10
-fi
-echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
-if [[ ! -e $TMP_EXIT_CODE ]]; then
-    echo "$NAME: ERROR: cannot create temporary exit code: $TMP_EXIT_CODE" 1>&2
-    exit 11
-fi
-
-
-# case: no args, read lines from stdin
-#
-export TOTAL=0
-export PWNED=0
-export NOT_PWNED=0
 if [[ $# -le 0 ]]; then
-
-    while read -r line; do
-	echo "$line"
+    FROM_STDIN="true"
+    while IFS= read -r line; do
+        check_entry "$line"
     done
-
-# case: args are given
 else
+    FROM_STDIN=""
     for line in "$@"; do
-	echo "$line"
+        check_entry "$line"
     done
-fi |
-
-# check each line if it is pwned
-#
-while read -r line; do
-
-    # line cannot be empty
-    #
-    if [[ -z $line ]]; then
-	if [[ $# -le 0 ]]; then
-	    echo "$NAME: ERROR: stdin line is empty (0 length)" 1>&2
-	else
-	    echo "$NAME: ERROR: arg is empty (0 length)" 1>&2
-	fi
-	EXIT_CODE=8 # exit 8
-	echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
-	echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
-	continue
-    fi
-
-    # case: was not -s was used, convert line into a SHA-1 hash
-    #
-    if [[ -z $S_FLAG ]]; then
-
-	# SHA-1 hash the password
-	#
-	# NOTE: We use echo -n, instead of using <<< "$line" because we don't want hash the final newline!
-	#
-	SHA1_HASH=$(echo -n "$line" | $SHA1SUM_TOOL - 2>/dev/null)
-	status="$?"
-	if [[ $status -ne 0 ]]; then
-	    echo  "$NAME: ERROR: $SHA1SUM_TOOL - of $line failed, error: $status" 1>&2
-	    EXIT_CODE=7 # exit 7
-	    echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
-	    echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
-	    continue
-	fi
-
-    # case: -s was used, line is a SHA-1 hash
-    #
-    else
-	SHA1_HASH=${line%% *}
-    fi
-
-    # SHA-1 hash line cannot be empty
-    #
-    if [[ -z $SHA1_HASH ]]; then
-	echo "$NAME: ERROR: SHA-1 hash line is empty (0 length)" 1>&2
-	EXIT_CODE=8 # exit 8
-	echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
-	echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
-	continue
-    fi
-
-    # obtain just the first word of SHA-1 hash line: just the SHA-1 hex value
-    #
-    SHA1_HASH=${SHA1_HASH%% *}
-
-    # convert SHA-1 value into UPPER CASE
-    #
-    SHA1_HASH=${SHA1_HASH^^}
-
-    # SHA-1 hash cannot be empty
-    #
-    if [[ -z $SHA1_HASH ]]; then
-	echo "$NAME: ERROR: SHA-1 hash is empty (0 length)" 1>&2
-	EXIT_CODE=8 # exit 8
-	echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
-	echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
-	continue
-
-    # SHA-1 must be 40 chars long
-    #
-    elif [[ ${#SHA1_HASH} -ne 40 ]]; then
-	echo "$NAME: ERROR: SHA-1 hash: $SHA1_HASH is not 40 chars long: ${#SHA1_HASH}" 1>&2
-	EXIT_CODE=8 # exit 8
-	echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
-	echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
-	continue
-    fi
-
-    # SHA-1 must be UPPER CASE HEX only
-    #
-    if ! [[ $SHA1_HASH =~ ^[0-9A-F]+$ ]]; then
-	echo "$NAME: ERROR: SHA-1 string: $SHA1_HASH does not match ^[0-9A-F]+\$" 1>&2
-	EXIT_CODE=8 # exit 8
-	echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
-	echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
-	continue
-    fi
-    if [[ $V_FLAG -ge 3 ]]; then
-	echo "$NAME: debug[3]: will lookup SHA-1 hash: $SHA1_HASH" 1>&2
-    fi
-
-    # build the components we need to lookup under the pwned password tree
-    #
-    HASH_I=${SHA1_HASH:0:1}
-    HASH_J=${SHA1_HASH:1:1}
-    HASH_K=${SHA1_HASH:2:1}
-    HASH_IJKLM=${SHA1_HASH:0:5}
-    HASH_REGEX="^${SHA1_HASH:5:40}:"
-
-    # determine the pwned password tree filename
-    #
-    FILE_PATH="$TOPDIR/$HASH_I/$HASH_J/$HASH_K/$HASH_IJKLM"
-    FILE_PATH_BZ2="$FILE_PATH.bz2"
-    if [[ $V_FLAG -ge 5 ]]; then
-	echo "$NAME: debug[5]: FILE_PATH_BZ2: $FILE_PATH_BZ2" 1>&2
-    fi
-    if [[ $V_FLAG -ge 7 ]]; then
-	echo "$NAME: debug[7]: FILE_PATH: $FILE_PATH" 1>&2
-    fi
-
-    # case: we have a bz2 compressed file in the password tree filename
-    #
-    export FOUND=""
-    if [[ -f $FILE_PATH_BZ2 && -r $FILE_PATH_BZ2 && -s $FILE_PATH_BZ2 ]]; then
-
-	# Look for a line in a compressed file that starts with the rest of the SHA-1 hash
-	#
-	if [[ $V_FLAG -ge 5 ]]; then
-	    echo "$NAME: debug[5]: about to execute: $BZGREP_TOOL -a -h -- $HASH_REGEX $FILE_PATH_BZ2" 1>&2
-	fi
-	FOUND=$("$BZGREP_TOOL" -a -h -- "$HASH_REGEX" "$FILE_PATH_BZ2" 2>/dev/null)
-
-    # case: we have regular file in the password tree filename
-    #
-    elif [[ -f $FILE_PATH && -r $FILE_PATH && -s $FILE_PATH ]]; then
-
-	# Look for a line that starts with the rest of the SHA-1 hash
-	#
-	if [[ $V_FLAG -ge 5 ]]; then
-	    echo "$NAME: debug[5]: about to execute: $GREP_TOOL -a -h -- $HASH_REGEX $FILE_PATH" 1>&2
-	fi
-	FOUND=$("$GREP_TOOL" -a -h -- "$HASH_REGEX" "$FILE_PATH" 2>/dev/null)
-
-    # case: missing password tree filename
-    #
-    # This should NOT happen if the password tree is complete.
-    #
-    else
-	echo "$NAME: ERROR: PLUS non-empty readable pwned password tree file not found: $FILE_PATH.bz2" 1>&2
-	echo "$NAME: ERROR: non-empty readable pwned password tree file not found: $FILE_PATH" 1>&2
-	EXIT_CODE=4 # exit 4
-	echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
-	echo "$NAME: Warning: EXIT_CODE set to: $EXIT_CODE" 1>&2
-	continue
-    fi
-
-    # determine count without any trailing whitespace
-    #
-    # If for some reason the match plus : is no found, then just return was was found in the database.
-    #
-    COUNT=${FOUND##*:}
-    COUNT=${COUNT:-$FOUND}	 # paranoia
-    COUNT=${COUNT%%"${COUNT##*[![:space:]]}"}
-    ((++TOTAL))
-
-    # case: -c used - just print count and password
-    #
-    if [[ -n $C_FLAG ]]; then
-
-	# case: -c and match found, password is pwned
-	#
-	if [[ -n $FOUND ]]; then
-
-	    # case: if count is not >= 0, set count to -1
-	    #
-	    if ! [[ "$COUNT" =~ ^[0-9]+$ ]]; then
-		COUNT="-1"
-	    elif [[ "$COUNT" -le 0 ]]; then
-		COUNT="-1"
-	    fi
-
-	    # case: -c and note pwned password
-	    #
-	    if [[ -z $CAP_O_FLAG ]]; then
-		if [[ -z $S_FLAG ]]; then
-		    echo "$COUNT $line"
-		else
-		    echo "$COUNT $SHA1_HASH"
-		fi
-		if [[ $V_FLAG -ge 3 ]]; then
-		    echo "$NAME: debug[3]: pwned line: $FOUND" 1>&2
-		fi
-	    fi
-	    ((++PWNED))
-	    EXIT_CODE=1 # exit 1
-	    echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
-
-	# case: -c and no match, no evidence that password has been pwned
-	#
-	elif [[ -n $O_FLAG || -n $CAP_O_FLAG ]]; then
-	    if [[ -z $S_FLAG ]]; then
-		echo "0 $line"
-	    else
-		echo "0 $SHA1_HASH"
-	    fi
-	fi
-	if [[ -z $FOUND ]]; then
-	    ((++NOT_PWNED))
-	fi
-
-	# finished -c processing
-	#
-	continue
-    fi
-
-    # case: match found, password is pwned (and not -c)
-    #
-    if [[ -n $FOUND ]]; then
-
-	# note pwned password
-	#
-	if [[ -z $Q_FLAG && -z $CAP_O_FLAG ]]; then
-	    if [[ -z $S_FLAG ]]; then
-		if [[ -z $CAP_B_FLAG ]]; then
-		    echo "$NAME: Notice: password: $line has been pwned $COUNT times"
-		else
-		    echo "password: $line has been pwned $COUNT times"
-		fi
-	    else
-		if [[ -z $CAP_B_FLAG ]]; then
-		    echo "$NAME: Notice: SHA-1 hash: $SHA1_HASH found with count: $COUNT"
-		else
-		    echo "SHA-1 hash: $SHA1_HASH found with count: $COUNT"
-		fi
-	    fi
-	    if [[ $V_FLAG -ge 3 ]]; then
-		echo "$NAME: debug[3]: pwned line: $FOUND" 1>&2
-	    fi
-	fi
-	((++PWNED))
-	EXIT_CODE=1 # exit 1
-	echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
-
-    # case: no match, no evidence that password has been pwned
-    #
-    elif [[ -n $O_FLAG || -n $CAP_O_FLAG ]]; then
-	if [[ -z $S_FLAG ]]; then
-	    if [[ -z $CAP_B_FLAG ]]; then
-		echo "$NAME: Notice: no evidence found that password: $line has been pwned"
-	    else
-		echo "no evidence found that password: $line has been pwned"
-	    fi
-	else
-	    if [[ -z $CAP_B_FLAG ]]; then
-		echo "$NAME: Notice: no evidence found that SHA-1 hash: $SHA1_HASH has been pwned"
-	    else
-		echo "no evidence found that SHA-1 hash: $SHA1_HASH has been pwned"
-	    fi
-	fi
-    fi
-    if [[ -z $FOUND ]]; then
-	((++NOT_PWNED))
-    fi
-done
+fi
 
 
 # case: -t - print totals
@@ -673,30 +665,19 @@ done
 if [[ -n $T_FLAG ]]; then
     echo "$NOT_PWNED $PWNED $TOTAL" 1>&2
     if [[ $V_FLAG -ge 1 ]]; then
-	if [[ -z $S_FLAG ]]; then
-	    echo "$NAME: debug[1]: total password(s) not-yet-pwned: $NOT_PWNED" 1>&2
-	    echo "$NAME: debug[1]: total password(s) pwned: $PWNED" 1>&2
-	    echo "$NAME: debug[1]: total password(s) processed: $TOTAL" 1>&2
-	else
-	    echo "$NAME: debug[1]: total hash(es) not-yet-pwned: $NOT_PWNED" 1>&2
-	    echo "$NAME: debug[1]: total hash(es) pwned: $PWNED" 1>&2
-	    echo "$NAME: debug[1]: total hash(es) processed: $TOTAL" 1>&2
-	fi
+        if [[ -z $S_FLAG ]]; then
+            echo "$NAME: debug[1]: total password(s) not-yet-pwned: $NOT_PWNED" 1>&2
+            echo "$NAME: debug[1]: total password(s) pwned: $PWNED" 1>&2
+            echo "$NAME: debug[1]: total password(s) processed: $TOTAL" 1>&2
+        else
+            echo "$NAME: debug[1]: total hash(es) not-yet-pwned: $NOT_PWNED" 1>&2
+            echo "$NAME: debug[1]: total hash(es) pwned: $PWNED" 1>&2
+            echo "$NAME: debug[1]: total hash(es) processed: $TOTAL" 1>&2
+        fi
     fi
 fi
 
 
 # All Done!!! -- Jessica Noll, Age 2
 #
-if [[ -s $TMP_EXIT_CODE ]]; then
-    EXIT_CODE=$(< "$TMP_EXIT_CODE")
-else
-    echo "$NAME: Warning: TMP_EXIT_CODE file is empty: $TMP_EXIT_CODE" 1>&2
-    EXIT_CODE=12 # exit 12
-    if [[ -z $CAP_B_FLAG ]]; then
-	echo "$NAME: Notice: EXIT_CODE set to: $EXIT_CODE" 1>&2
-    else
-	echo "EXIT_CODE set to: $EXIT_CODE" 1>&2
-    fi
-fi
 exit "$EXIT_CODE"

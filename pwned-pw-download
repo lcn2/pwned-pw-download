@@ -5,9 +5,9 @@
 # The `pwned-pw-download.sh` shell script will download the entire dataset used by
 # [HIBP](https://haveibeenpwned.com/Passwords) into a 4 level directory tree.
 #
-# Unlike some downloads, this will will NOT form a huge single directory, which for many
+# Unlike some downloads, this will NOT form a huge single directory, which for many
 # file systems is not very efficient.  Instead, we form a 4 level tree where
-# the bottom level directors contain only 256 files each, plus a `curl.out' file
+# the bottom level directories contain only 256 files each, plus a `curl.out` file
 # for diagnostic purposes.
 #
 # This code came from the following GitHub repo:
@@ -18,7 +18,7 @@
 #
 # Permission to use, copy, modify, and distribute this software and
 # its documentation for any purpose and without fee is hereby granted,
-# provided that the above copyright, this permission notice and text
+# provided that the above copyright, this permission notice and
 # this comment, and the disclaimer below appear in all of the following:
 #
 #       supporting documentation
@@ -42,99 +42,99 @@
 # Share and enjoy!  :-)
 
 
-# firewall - run only with a bash that is version 5.1.8 or later
+# firewall - run only with a bash that is version 5.2.26 or later
 #
 # The "/usr/bin/env bash" command must result in using a bash that
-# is version 5.1.8 or later.
+# is version 5.2.26 or later.
 #
 # We could relax this version and insist on version 4.2 or later.  Versions
-# of bash between 4.2 and 5.1.7 might work.  However, to be safe, we will require
-# bash version 5.1.8 or later.
+# of bash between 4.2 and 5.1.7 might work.  Later when version 5.1.8 was
+# a significant bash release, version 5.1.8 was likely to work.
+# However, to be safe, we will require bash version 5.2.26 or later.
 #
-# WHY 5.1.8 and not 4.2?  This safely is done because macOS Homebrew bash we
-# often use is "version 5.2.26(1)-release" or later, and the RHEL Linux bash we
-# use often use is "version 5.1.8(1)-release" or later.  These versions are what
+# WHY 5.2.26 and not 4.2, nor 5.1.8?  This safeguard is done because macOS Homebrew bash we
+# often use is "version 5.3.20(1)-release" or later, and the RHEL Linux bash we
+# often use is "version 5.2.26(1)-release" or later.  These versions are what
 # we initially tested.  We recommend you either upgrade bash or install a newer
 # version of bash and adjust your $PATH so that "/usr/bin/env bash" finds a bash
-# that is version 5.1.8 or later.
+# that is version 5.2.26 or later.
 #
-# NOTE: The macOS shipped, as of 2024 March 15, a version of bash is something like
-#	bash "version 3.2.57(1)-release".  That macOS shipped version of bash
-#	will NOT work.  For users of macOS we recommend you install Homebrew,
-#	(see https://brew.sh), and then run "brew install bash" which will
-#	typically install it into /opt/homebrew/bin/bash, and then arrange your $PATH
-#	so that "/usr/bin/env bash" finds "/opt/homebrew/bin" (or whatever the
-#	Homebrew bash is).
+# NOTE: As of 2024 March 15, macOS shipped a version of bash something like
+#       bash "version 3.2.57(1)-release".  That macOS shipped version of bash
+#       will NOT work.  For users of macOS we recommend you install Homebrew,
+#       (see https://brew.sh), and then run "brew install bash" which will
+#       typically install it into /opt/homebrew/bin/bash, and then arrange your $PATH
+#       so that "/usr/bin/env bash" finds "/opt/homebrew/bin" (or whatever the
+#       Homebrew bash is).
 #
 # NOTE: And while MacPorts might work, we noticed a number of subtle differences
-#	with some of their ported tools to suggest you might be better off
-#	with installing Homebrew (see https://brew.sh).  No disrespect is intended
-#	to the MacPorts team as they do a commendable job.  Nevertheless we ran
-#	into enough differences with MacPorts environments to suggest you
-#	might find a better experience with this tool under Homebrew instead.
+#       with some of their ported tools to suggest you might be better off
+#       with installing Homebrew (see https://brew.sh).  No disrespect is intended
+#       to the MacPorts team, as they do a commendable job.  Nevertheless we ran
+#       into enough differences with MacPorts environments to suggest that you
+#       might find a better experience with this tool under Homebrew instead.
 #
 if [[ -z ${BASH_VERSINFO[0]} ||
-	 ${BASH_VERSINFO[0]} -lt 5 ||
-	 ${BASH_VERSINFO[0]} -eq 5 && ${BASH_VERSINFO[1]} -lt 1 ||
-	 ${BASH_VERSINFO[0]} -eq 5 && ${BASH_VERSINFO[1]} -eq 1 && ${BASH_VERSINFO[2]} -lt 8 ]]; then
-    echo "$0: ERROR: bash version needs to be >= 5.1.8: $BASH_VERSION" 1>&2
-    echo "$0: Warning: bash version >= 4.2 might work but 5.1.8 was the minimum we tested" 1>&2
+         ${BASH_VERSINFO[0]} -lt 5 ||
+         ( ${BASH_VERSINFO[0]} -eq 5 && ${BASH_VERSINFO[1]} -lt 2 ) ||
+         ( ${BASH_VERSINFO[0]} -eq 5 && ${BASH_VERSINFO[1]} -eq 2 && ${BASH_VERSINFO[2]} -lt 26 ) ]]; then
+    echo "$0: ERROR: bash version needs to be >= 5.2.26 (found: ${BASH_VERSION:-unknown})" 1>&2
+    echo "$0: Warning: bash version >= 4.2 might work but 5.2.26 was the minimum we tested" 1>&2
     echo "$0: Notice: For macOS users: install Homebrew (see https://brew.sh), then run" \
-	 ""brew install bash" and then modify your \$PATH so that \"#!/usr/bin/env bash\"" \
-	 "finds the Homebrew installed (usually /opt/homebrew/bin/bash) version of bash" 1>&2
+         "\"brew install bash\" and then modify your \$PATH so that \"/usr/bin/env bash\"" \
+         "finds the Homebrew-installed version of bash (usually /opt/homebrew/bin/bash)" 1>&2
     exit 4
 fi
 
 # setup bash options
 #
-shopt -s nullglob	# enable expanded to nothing rather than remaining unexpanded
-shopt -u failglob	# disable error message if no matches are found
-shopt -u dotglob	# disable matching files starting with .
-shopt -u nocaseglob	# disable strict case matching
-shopt -u extglob	# enable extended globbing patterns
-shopt -s globstar	# enable ** to match all files and zero or more directories and subdirectories
+set -o pipefail         # pipeline's return status is the value of the last (rightmost) command
+shopt -s nullglob       # expand unmatched globs to nothing rather than remaining unexpanded
+shopt -u failglob       # disable error message if no matches are found
+shopt -u dotglob        # disable matching files starting with .
+shopt -u nocaseglob     # enable strict case matching
+shopt -s extglob        # enable extended globbing patterns
+shopt -s globstar       # enable ** to match all files and zero or more directories and subdirectories
 
 
 # setup
 #
-export VERSION="1.4.0 2026-07-02"
-NAME=$(basename "$0")
-export NAME
+VERSION="1.5.0 2026-12-11"
+NAME="${0##*/}"
 #
-export V_FLAG=0
-export A_FLAG=
-export D_FLAG=
-export PARALLEL=64
-export BASE_RANGE_URL="https://api.pwnedpasswords.com/range"
-export B_FLAG=
-export C_FLAG=
+V_FLAG=0
+A_FLAG=""
+D_FLAG=""
+PARALLEL=64
+BASE_RANGE_URL="https://api.pwnedpasswords.com/range"
+B_FLAG=""
+C_FLAG=""
 #
 CURL=$(type -P curl)
-export CURL
 if [[ -z $CURL ]]; then
-    echo "$0: ERROR: curl command not found" 1>&2
+    echo "$NAME: ERROR: curl command not found" 1>&2
     exit 6
 fi
 #
 DOS2UNIX=$(type -P dos2unix)
-export DOS2UNIX
 if [[ -z $DOS2UNIX ]]; then
-    echo "$0: ERROR: dos2unix command not found" 1>&2
+    echo "$NAME: ERROR: dos2unix command not found" 1>&2
     exit 7
 fi
 #
 BZIP2_PROG=$(type -P bzip2)
-export BZIP2_PROG
 if [[ -z $BZIP2_PROG ]]; then
-    echo "$0: ERROR: bzip2 command not found" 1>&2
+    echo "$NAME: ERROR: bzip2 command not found" 1>&2
     exit 8
 fi
 #
-export EXIT_CODE=0
+EXIT_CODE=0
+HEX_DIGITS=(0 1 2 3 4 5 6 7 8 9 A B C D E F)
+
 
 # usage
 #
-export USAGE="usage: $NAME [-h] [-v level] [-V] [-a] [-d] [-p parallel] [-U BASE_RANGE_URL] [-b] [-c] topdir
+USAGE="usage: $NAME [-h] [-v level] [-V] [-a] [-d] [-p parallel] [-U BASE_RANGE_URL] [-b] [-c] topdir
 
     -h          print help message and exit
     -v level    set verbosity level (def level: $V_FLAG)
@@ -161,8 +161,8 @@ Exit codes:
      4         bash version is too old
      5         cannot make some directory under topdir
      6         some curl command exited non-zero
-     7         some dos2unix command exited nonzero, or dos2unix command not found
-     8         some bzip2 command exited nonzero, or bzip2 command not found
+     7         some dos2unix command exited non-zero, or dos2unix command not found
+     8         some bzip2 command exited non-zero, or bzip2 command not found
  >= 10         internal error
 
 $NAME version: $VERSION"
@@ -171,51 +171,62 @@ $NAME version: $VERSION"
 # parse command line
 #
 while getopts :hv:Vadp:U:bc flag; do
-  case "$flag" in
-    h) echo "$USAGE"
-	exit 2
-	;;
-    v) V_FLAG="$OPTARG"
-	;;
-    V) echo "$VERSION"
-	exit 2
-	;;
-    a) A_FLAG="true"
-	;;
-    d) D_FLAG="true"
-	;;
-    p) PARALLEL="$OPTARG"
-	;;
-    U) BASE_RANGE_URL="$OPTARG"
-	;;
-    b) B_FLAG="true"
-	;;
-    c) C_FLAG="true"
-	;;
-    \?) echo "$NAME: ERROR: invalid option: -$OPTARG" 1>&2
-	echo 1>&2
-	echo "$USAGE" 1>&2
-	exit 3
-	;;
-    :) echo "$NAME: ERROR: option -$OPTARG requires an argument" 1>&2
-	echo 1>&2
-	echo "$USAGE" 1>&2
-	exit 3
-	;;
-    *) echo "$NAME: ERROR: unexpected value from getopts: $flag" 1>&2
-	echo 1>&2
-	echo "$USAGE" 1>&2
-	exit 3
-	;;
-  esac
+    case "$flag" in
+	h) echo "$USAGE"
+	   exit 2
+	   ;;
+	v) V_FLAG="$OPTARG"
+	   ;;
+	V) echo "$VERSION"
+	   exit 2
+	   ;;
+	a) A_FLAG="true"
+	   ;;
+	d) D_FLAG="true"
+	   ;;
+	p) PARALLEL="$OPTARG"
+	   ;;
+	U) BASE_RANGE_URL="$OPTARG"
+	   ;;
+	b) B_FLAG="true"
+	   ;;
+	c) C_FLAG="true"
+	   ;;
+	\?) echo "$NAME: ERROR: invalid option: -$OPTARG" 1>&2
+	    echo 1>&2
+	    echo "$USAGE" 1>&2
+	    exit 3
+	    ;;
+	:) echo "$NAME: ERROR: option -$OPTARG requires an argument" 1>&2
+	   echo 1>&2
+	   echo "$USAGE" 1>&2
+	   exit 3
+	   ;;
+	*) echo "$NAME: ERROR: unexpected value from getopts: $flag" 1>&2
+	   echo 1>&2
+	   echo "$USAGE" 1>&2
+	   exit 3
+	   ;;
+    esac
 done
+#
+# validate numeric options
+#
+if [[ ! $V_FLAG =~ ^[0-9]+$ ]]; then
+    echo "$NAME: ERROR: -v level must be a non-negative integer: $V_FLAG" 1>&2
+    exit 3
+fi
+if [[ ! $PARALLEL =~ ^[1-9][0-9]*$ ]]; then
+    echo "$NAME: ERROR: -p parallel must be a positive integer: $PARALLEL" 1>&2
+    exit 3
+fi
 if [[ $V_FLAG -ge 1 ]]; then
     echo "$NAME: debug[1]: debug level: $V_FLAG" 1>&2
 fi
 #
 # remove the options
 #
-shift $(( OPTIND - 1 ));
+shift $(( OPTIND - 1 ))
 #
 # verify arg count
 #
@@ -228,17 +239,15 @@ fi
 #
 # parse args
 #
-export TOPDIR="$1"
+TOPDIR="$1"
 if [[ -z $TOPDIR ]]; then
-    echo "$NAME: topdir arg cannot be empty" 1>&2
+    echo "$NAME: ERROR: topdir arg cannot be empty" 1>&2
     echo "$USAGE" 1>&2
     exit 3
 fi
 
 
 # print running info if verbose
-#
-# If -v 3 or higher, print exported variables in order that they were exported.
 #
 if [[ $V_FLAG -ge 3 ]]; then
     echo "$NAME: debug[3]: VERSION=$VERSION" 1>&2
@@ -263,77 +272,43 @@ fi
 if [[ $V_FLAG -ge 3 ]]; then
     echo "$NAME: debug[3]: forming the pwned password tree under: $TOPDIR" 1>&2
 fi
-mkdir -p "$TOPDIR"
-status=$?
-if [[ $status -ne 0 || ! -d $TOPDIR ]]; then
-    echo "$NAME: mkdir -p $TOPDIR failed, error: $status" 1>&2
+if ! mkdir -p -- "$TOPDIR" || [[ ! -d $TOPDIR ]]; then
+    echo "$NAME: ERROR: mkdir -p $TOPDIR failed" 1>&2
     exit 5
 fi
 
 
 # move to the top of TOPDIR
 #
-CD_FAILED=
-cd "$TOPDIR" || CD_FAILED="true"
-if [[ $CD_FAILED ]]; then
+if ! cd -- "$TOPDIR"; then
     echo "$NAME: ERROR: cd $TOPDIR failed" 1>&2
     exit 10
 fi
 
 
-# determine the full TOPDIR PATH
+# determine the full TOPDIR_PATH
 #
-TOPDIR_PATH=$(/bin/pwd)
-status="$?"
-if [[ $status -ne 0 || -z $TOPDIR_PATH ]]; then
-    echo "$NAME: ERROR: cd $TOPDIR ; /bin/pwd failed" 1>&2
+TOPDIR_PATH=$(pwd -P)
+if [[ -z $TOPDIR_PATH ]]; then
+    echo "$NAME: ERROR: pwd -P in $TOPDIR failed" 1>&2
     exit 11
 fi
 
 
 # Be sure the TOPDIR directory tree exists and contains all of the needed directories
 #
-for i in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
-    for j in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
-	for k in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
-	    echo "$i/$j/$k"
-	done
-    done
-done | xargs mkdir -p -m 0775
-status=$?
-if [[ $status -ne 0 ]]; then
-    echo "$NAME: making sub-directories under $TOPDIR failed, error: $status" 1>&2
-    exit 5
-fi
-
-
-# create a temporary exit code
-#
-# It is a pain to set the EXIT_CODE deep inside a loop, so we write the EXIT_CODE into a file
-# and read the file (setting EXIT_CODE again) after the loop.  A hack, but good enough for our needs.
-#
-export TMP_EXIT_CODE="$TOPDIR_PATH/.tmp.$NAME.EXIT_CODE.$$.tmp"
-if [[ $V_FLAG -ge 3 ]]; then
-    echo  "$NAME: debug[3]: temporary exit code: $TMP_EXIT_CODE" 1>&2
-fi
-trap 'rm -f $TMP_EXIT_CODE; exit' 0 1 2 3 15
-rm -f "$TMP_EXIT_CODE"
-if [[ -e $TMP_EXIT_CODE ]]; then
-    echo "$NAME: ERROR: cannot remove temporary exit code: $TMP_EXIT_CODE" 1>&2
-    exit 12
-fi
-echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
-if [[ ! -e $TMP_EXIT_CODE ]]; then
-    echo "$NAME: ERROR: cannot create temporary exit code: $TMP_EXIT_CODE" 1>&2
-    exit 13
-fi
+for i in "${HEX_DIGITS[@]}"; do
+    if ! mkdir -p -m 0775 -- "$i"/{0,1,2,3,4,5,6,7,8,9,A,B,C,D,E,F}/{0,1,2,3,4,5,6,7,8,9,A,B,C,D,E,F}; then
+	echo "$NAME: ERROR: making sub-directories under $TOPDIR/$i failed" 1>&2
+	exit 5
+    fi
+done
 
 
 # download files under the TOPDIR tree PARALLEL at a time
 #
-export CD_FAILED=
-for i in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
-    for j in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
+for i in "${HEX_DIGITS[@]}"; do
+    for j in "${HEX_DIGITS[@]}"; do
 
 	# light debug
 	#
@@ -341,7 +316,7 @@ for i in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
 	    echo "$NAME: debug[1]: processing: $i$j" 1>&2
 	fi
 
-	for k in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
+	for k in "${HEX_DIGITS[@]}"; do
 
 	    # moderate debug
 	    #
@@ -358,16 +333,14 @@ for i in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
 
 	    # cd to the specific directory
 	    #
-	    CD_FAILED=
-	    cd "$TOPDIR_PATH/$i/$j/$k" || CD_FAILED="true"
-	    if [[ -n $CD_FAILED ]]; then
-		echo "$NAME: ERROR: cd $TOPDIR_PATH/$i$j$k failed" 1>&2
+	    if ! cd -- "$TOPDIR_PATH/$i/$j/$k"; then
+		echo "$NAME: ERROR: cd $TOPDIR_PATH/$i/$j/$k failed" 1>&2
 		exit 15
 	    fi
 
 	    # case: -c - skip directory if it looks "complete"
 	    #
-	    export NEED_CURL="true"
+	    NEED_CURL="true"
 	    if [[ -n $C_FLAG ]]; then
 
 		# starting out with -c, assume we don't need to curl unless we prove otherwise
@@ -384,22 +357,26 @@ for i in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
 		    NEED_CURL="true"
 		fi
 
-		# assuming we have a non-empty curl.out file, must have 256 non-empty bz2 files
+		# assuming we have a non-empty curl.out file, must have 256 non-empty target files
 		#
 		if [[ -z $NEED_CURL ]]; then
-		    for l in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
-			for m in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
-			    if [[ -s "$i$j$k$l$m.bz2" ]]; then
+		    suffix=""
+		    if [[ -z $B_FLAG ]]; then
+			suffix=".bz2"
+		    fi
+		    for l in "${HEX_DIGITS[@]}"; do
+			for m in "${HEX_DIGITS[@]}"; do
+			    if [[ -s "$i$j$k$l$m$suffix" ]]; then
 				if [[ $V_FLAG -ge 9 ]]; then
-				    echo "$NAME: debug[9]: found non-empty, assume OK: $TOPDIR/$i/$j/$k/$i$j$k$l$m.bz2" 1>&2
+				    echo "$NAME: debug[9]: found non-empty, assume OK: $TOPDIR/$i/$j/$k/$i$j$k$l$m$suffix" 1>&2
 				fi
 			    else
 				NEED_CURL="true"
+				break 2
 			    fi
 			done
 		    done
 		fi
-
 	    fi
 
 	    # skip if we don't need to curl
@@ -418,58 +395,62 @@ for i in 0 1 2 3 4 5 6 7 8 9 A B C D E F; do
 	    if [[ ! -w . ]]; then
 		chmod +w .
 	    fi
-	    rm -f curl.out
+	    rm -f -- curl.out [0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F] [0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F].bz2
 
 	    # download up to 256 files, up to PARALLEL at a time
 	    #
 	    # NOTE: We could do up to, for example, 150 at a time, but 150 is only about 2% faster than 64
 	    #	    so we opt for a nicer load on the local and remote hosts.
 	    #
-	    "$CURL" --retry 10 --retry-all-errors --remote-name-all --parallel --parallel-max "$PARALLEL" \
+	    "$CURL" --fail --http2 --retry 10 --retry-all-errors --remote-name-all \
+		--parallel --parallel-max "$PARALLEL" \
 		"$BASE_RANGE_URL/$i$j$k{0,1,2,3,4,5,6,7,8,9,A,B,C,D,E,F}{0,1,2,3,4,5,6,7,8,9,A,B,C,D,E,F}" \
 		> "curl.out" 2>&1
 	    status="$?"
 	    if [[ $status -ne 0 ]]; then
-		echo "$NAME: Warning: $CURL --retry 10 --retry-all-errors --remote-name-all --parallel --parallel-max $PARALLEL" \
-                  "$BASE_RANGE_URL/$i$j$k{0,1,2,3,4,5,6,7,8,9,A,B,C,D,E,F}{0,1,2,3,4,5,6,7,8,9,A,B,C,D,E,F}" \
-		  "failed, error: $status" 1>&2
-		EXIT_CODE=6 # exit 6
-		echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
+		echo "$NAME: Warning: $CURL --fail --http2 --retry 10 --retry-all-errors --remote-name-all --parallel --parallel-max $PARALLEL" \
+		     "$BASE_RANGE_URL/$i$j$k{0,1,2,3,4,5,6,7,8,9,A,B,C,D,E,F}{0,1,2,3,4,5,6,7,8,9,A,B,C,D,E,F}" \
+		     "failed, error: $status" 1>&2
+		EXIT_CODE=6
 		echo "$NAME: Notice: EXIT_CODE set to: $EXIT_CODE" 1>&2
+	    fi
+
+	    # collect downloaded files in memory
+	    #
+	    files=( [0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F] )
+	    if [[ ${#files[@]} -eq 0 ]]; then
+		echo "$NAME: Warning: no files downloaded in $TOPDIR/$i/$j/$k" 1>&2
+		EXIT_CODE=6
+		continue
 	    fi
 
 	    # unless -d, un-DOS the files
 	    #
 	    if [[ -z $D_FLAG ]]; then
-
-		# convert from DOS to UNIX format
-		#
-		find . -type f -name '[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]' -print0 | xargs -0 "$DOS2UNIX" -q --
+		if ! "$DOS2UNIX" -q -- "${files[@]}"; then
+		    echo "$NAME: Warning: $DOS2UNIX failed in $TOPDIR/$i/$j/$k" 1>&2
+		    EXIT_CODE=7
+		    echo "$NAME: Notice: EXIT_CODE set to: $EXIT_CODE" 1>&2
+		fi
 	    fi
 
 	    # unless -a, append a newline
 	    #
 	    if [[ -z $A_FLAG ]]; then
-
-		# append a final newline
-		#
-		find . -type f -name '[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]' -print | while read -r file; do
-		    echo "" >> "$file"
+		for file in "${files[@]}"; do
+		    printf '\n' >> "$file"
 		done
 	    fi
 
-	    # unless -b, bzip2 the file
+	    # unless -b, bzip2 the files in parallel
 	    #
 	    if [[ -z $B_FLAG ]]; then
 		if [[ $V_FLAG -ge 5 ]]; then
-		    echo "$NAME: debug[5]: running: $BZIP2_PROG -z -q -f --best" [0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F] 1>&2
+		    echo "$NAME: debug[5]: running: $BZIP2_PROG -z -q -f --best on ${#files[@]} files" 1>&2
 		fi
-		"$BZIP2_PROG" -z -q -f --best [0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]
-		status="$?"
-		if [[ $status -ne 0 ]]; then
-		    echo "$NAME: Warning: $BZIP2_PROG -z -q -f --best in $TOPDIR/$i/$j/$k failed, error: $status" 1>&2
-		    EXIT_CODE=8 # exit 8
-		    echo "$EXIT_CODE" > "$TMP_EXIT_CODE"
+		if ! printf '%s\0' "${files[@]}" | xargs -0 -P "$PARALLEL" -n 16 "$BZIP2_PROG" -z -q -f --best --; then
+		    echo "$NAME: Warning: $BZIP2_PROG -z -q -f --best in $TOPDIR/$i/$j/$k failed" 1>&2
+		    EXIT_CODE=8
 		    echo "$NAME: Notice: EXIT_CODE set to: $EXIT_CODE" 1>&2
 		fi
 		if [[ $V_FLAG -ge 5 ]]; then
@@ -483,11 +464,4 @@ done
 
 # All Done!!! -- Jessica Noll, Age 2
 #
-if [[ -s $TMP_EXIT_CODE ]]; then
-    EXIT_CODE=$(< "$TMP_EXIT_CODE")
-else
-    echo "$NAME: Warning: TMP_EXIT_CODE file is empty: $TMP_EXIT_CODE" 1>&2
-    EXIT_CODE=16 # exit 16
-    echo "$NAME: Notice: EXIT_CODE set to: $EXIT_CODE" 1>&2
-fi
 exit "$EXIT_CODE"
